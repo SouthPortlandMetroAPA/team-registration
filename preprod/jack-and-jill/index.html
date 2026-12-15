@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jack &amp; Jill Qualifiers &middot; South Portland Metro APA</title>
+<meta name="description" content="Sign up your team for the South Portland Metro APA Jack &amp; Jill qualifiers.">
+<meta name="robots" content="noindex">
+<!--
+================================================================================
+Jack & Jill qualifier sign-up - jack-and-jill/index.html  (public)
+================================================================================
+PURPOSE
+  Two players sign up as one team for any of the qualifier dates and say how
+  they will pay. Saved to a closed table and emailed to the league inbox.
+  Brief: tools/claude/briefs/2026-12-15-jack-and-jill-registration.md
+
+DEPENDENCIES
+  GAS mailer (tools/claude/rolodex-mailer/Code.gs), ONE action: jj_submit.
+  No database key in this file, by design. No member lookup of any kind:
+  everything comes from the players' own keyboard.
+  The operator reads sign-ups at signups.html, not here.
+
+STYLE
+  Copied from ../index.html (Team Registration), which is the canonical form.
+  Tokens are inlined on purpose: validate-ui-brand.mjs wants the literal values.
+
+PRECONDITIONS THAT WILL BITE YOU
+  1. Browser to GAS must be Content-Type text/plain. application/json triggers a
+     CORS preflight Apps Script cannot answer.
+  2. EVENTS, FEE and the venue names are duplicated in Code.gs (JJ_EVENTS,
+     JJ_FEE) because the server cannot trust the page. Change BOTH, then run
+     node tools/claude/jackandjill/validate-jj.mjs, which compares them.
+  3. An APA number is never cut down to 8 digits. Shortening a typo turns it
+     into some other member's number. Show the count, let validation refuse it.
+  4. Sending twice is safe: the server keeps one sign-up per pair per date. So
+     the "we did not hear back" message can truthfully say "press it again".
+  5. There is no email to players, because none is collected. The receipt kept
+     on this device is the only copy they have. It is a RECEIPT of what was
+     sent, worded that way: it cannot know if the league changed it later.
+  6. Never write an arrow as two dashes plus a closing angle bracket in here: it
+     ends this comment and dumps the rest onto the page.
+================================================================================
+-->
+<style>
+:root{
+  --spm-primary:#ea002a; --spm-accent:#0031a1;
+  --bg:#f5f5f5; --card:#ffffff; --border:#e1e1e1; --text:#1f1f1f; --muted:#666;
+  --ok-bg:#e8f0fe; --ok-border:#afc6f0; --ok-text:#1a3b6b;
+  --field-border:#878787; --err-text:#c8001f;
+  --pad:14px; --gap:10px; --radius:16px; --fgap:10px;
+}
+@media(min-width:600px){ :root{ --pad:18px; --gap:14px; --radius:20px; --fgap:13px } }
+@media(min-width:1024px){ :root{ --pad:22px; --gap:16px; --radius:22px; --fgap:14px } }
+
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0;width:100%;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
+
+.spm-page{width:100%;max-width:560px;margin:0 auto;padding:10px 12px 0}
+@media(min-width:600px){.spm-page{max-width:760px;padding:16px 20px 0}}
+@media(min-width:1024px){.spm-page{max-width:1120px;padding:20px 28px 0}}
+
+.spm-header{border-radius:var(--radius);padding:16px 18px;color:#fff;
+  background:linear-gradient(135deg,var(--spm-primary),var(--spm-accent));
+  box-shadow:0 6px 18px rgba(0,0,0,.25);text-align:center;margin-bottom:var(--gap)}
+@media(min-width:600px){.spm-header{padding:22px 20px 20px}}
+.spm-header h1{margin:0;font-size:clamp(1.15rem,.95rem + 1.4vw,1.75rem);font-weight:900;letter-spacing:-.02em}
+.spm-header .spm-subtitle{margin:2px 0 0;font-size:clamp(.95rem,.8rem + .8vw,1.3rem);font-weight:500;font-style:italic}
+
+.spm-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:var(--pad);box-shadow:0 3px 10px rgba(0,0,0,.08);margin-bottom:var(--gap)}
+
+.spm-btn{display:inline-block;border:none;border-radius:999px;padding:12px 24px;font-weight:700;
+  font-size:1rem;cursor:pointer;text-decoration:none;text-align:center;min-height:44px;
+  transition:filter .15s,transform .15s;font-family:inherit}
+@media(hover:hover){.spm-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}}
+.spm-btn:active{transform:translateY(0)}
+.spm-btn:disabled{opacity:.55;cursor:default;transform:none;filter:none}
+.spm-btn-primary{background:linear-gradient(135deg,var(--spm-primary),var(--spm-accent));color:#fff}
+.spm-btn-secondary{background:#fff;color:var(--text);border:2px solid var(--field-border)}
+.spm-btn:focus-visible,a:focus-visible{outline:3px solid var(--spm-accent);outline-offset:3px}
+
+.spm-footer{text-align:center;font-size:.82rem;color:var(--muted);padding:16px 0}
+.spm-footer a{color:var(--err-text);font-weight:700;display:inline-block;padding:13px 4px}
+
+.layout{display:grid;gap:0}
+@media(min-width:1024px){
+  .layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 var(--gap);align-items:start}
+}
+
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h2.sec{margin:0 0 3px;font-size:1.05rem;font-weight:800;letter-spacing:-.01em}
+@media(min-width:600px){h2.sec{font-size:1.1rem;margin-bottom:4px}}
+p.sec-sub{margin:0 0 12px;font-size:.9rem;color:var(--muted)}
+
+/* One date. The whole card is the tap target; links live outside it, so a
+   thumb aiming for the checkbox can never open a map. */
+.dates{display:grid;gap:8px}
+.dt{position:relative;display:block;cursor:pointer}
+.dt input{position:absolute;opacity:0;width:1px;height:1px}
+.dt-box{display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 12px;align-items:center;
+  border:2px solid var(--field-border);border-radius:14px;padding:11px 13px;background:#fff;min-height:64px}
+.dt-tick{grid-row:1 / span 4;width:28px;height:28px;border:2px solid var(--field-border);border-radius:8px;
+  display:grid;place-items:center;font-weight:900;color:transparent;background:#fff}
+.dt-day{font-weight:800;font-size:1.05rem}
+.dt-time{font-weight:700;font-size:.95rem;color:var(--spm-accent)}
+.dt input:disabled + .dt-box .dt-time{color:var(--muted)}
+.dt-bar{font-weight:700;font-size:.95rem}
+.dt-addr{font-size:.85rem;color:var(--muted)}
+.dt-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--spm-accent);
+  color:#fff;font-size:.75rem;font-weight:700;vertical-align:1px}
+.dt input:checked + .dt-box{border-color:var(--spm-accent);background:var(--ok-bg)}
+.dt input:checked + .dt-box .dt-tick{background:var(--spm-accent);border-color:var(--spm-accent);color:#fff}
+.dt input:focus-visible + .dt-box{outline:3px solid var(--spm-accent);outline-offset:2px}
+.dt input:disabled + .dt-box{background:#f3f3f3;border-style:dashed;cursor:default}
+.dates.bad .dt-box{border-color:var(--spm-primary);background:#fff6f7}
+.places{margin:8px 0 0;font-size:.88rem;color:var(--muted)}
+.places > div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;padding:4px 0}
+.places .lk{display:flex;gap:16px}
+.places a{color:var(--spm-accent);font-weight:700;display:inline-block;padding:12px 0}
+.places div + div{border-top:1px solid var(--border)}
+
+.field{margin:0 0 var(--fgap);min-width:0}
+.field label{display:block;font-weight:700;font-size:.88rem;margin-bottom:4px}
+.field input{width:100%;padding:10px 12px;font-size:1rem;font-family:inherit;color:var(--text);background:#fff;
+  border:2px solid var(--field-border);border-radius:11px;min-height:46px}
+/* FOCUS = outline. ERROR = border. Separate on purpose, so a focused field
+   that is wrong still shows where focus is. */
+.field input:focus-visible{outline:3px solid var(--spm-accent);outline-offset:2px}
+.field input.bad{border-color:var(--spm-primary);background:#fff6f7}
+.row2{display:grid;gap:0 var(--gap);grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+
+.fe{margin:5px 0 0;font-size:.85rem;font-weight:700;color:var(--err-text);display:none;gap:5px;line-height:1.35}
+.fe.shown{display:flex}
+.fe::before{content:"\26A0";flex:0 0 auto}
+
+.plr{border:1px solid var(--border);border-radius:13px;padding:12px;background:#fcfcfc;margin:0 0 10px}
+.plr:last-child{margin-bottom:0}
+.plr-role{font-weight:800;font-size:.95rem;margin:0 0 8px}
+.plr .field:last-child{margin-bottom:0}
+
+.pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pill{position:relative;cursor:pointer}
+.pill input{position:absolute;opacity:0;width:1px;height:1px}
+.pill span{display:flex;align-items:center;justify-content:center;min-height:48px;border:2px solid var(--field-border);
+  border-radius:999px;background:#fff;font-weight:700;font-size:1rem;user-select:none}
+.pill input:checked + span{background:linear-gradient(135deg,var(--spm-primary),var(--spm-accent));border-color:transparent;color:#fff}
+.pill input:focus-visible + span{outline:3px solid var(--spm-accent);outline-offset:3px}
+.pills.bad .pill span{border-color:var(--spm-primary);background:#fff6f7}
+
+.info{margin:12px 0 0;padding:11px 13px;border-radius:12px;background:var(--ok-bg);border:1px solid var(--ok-border);
+  color:var(--ok-text);font-size:.9rem}
+.total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px 0 0;padding-top:12px;
+  border-top:1px solid var(--border);font-size:.95rem}
+.total b{font-size:1.5rem;font-weight:900;letter-spacing:-.02em}
+
+.err{margin:0 0 var(--fgap);color:var(--err-text);font-weight:700;font-size:.92rem;padding:11px 13px;
+  border:2px solid var(--spm-primary);border-radius:12px;background:#fff6f7}
+.err:empty{display:none}
+.err a{color:inherit}
+
+.submit-bar{position:sticky;bottom:0;z-index:20;padding:10px 0 calc(12px + env(safe-area-inset-bottom));text-align:center;
+  background:linear-gradient(to top,var(--bg) 70%,rgba(245,245,245,0))}
+.submit-bar .spm-btn{width:100%;font-size:1.05rem;padding:14px 24px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+@media(min-width:600px){
+  .submit-bar{position:static;background:none;padding:6px 0 14px}
+  .submit-bar .spm-btn{max-width:360px;box-shadow:none}
+}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
+/* A receipt: after sending, and again whenever this device comes back. */
+.rcpt h2{margin:0 0 4px;font-size:1.2rem;font-weight:800}
+.rcpt .who{margin:0 0 10px;color:var(--muted);font-size:.92rem}
+.rcpt ul{list-style:none;margin:0 0 12px;padding:0}
+.rcpt li{padding:9px 0;border-top:1px solid var(--border);font-size:.95rem}
+.rcpt li b{display:block}
+.rcpt li .when{color:var(--spm-accent)}
+.rcpt li span{color:var(--muted);font-size:.88rem}
+.pay{padding:14px;border-radius:14px;background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok-text)}
+.pay p{margin:0 0 10px;font-size:.95rem}
+.pay p:last-child{margin-bottom:0}
+.pay .amt{font-size:1.35rem;font-weight:900;margin-bottom:4px}
+.pay .spm-btn{width:100%;max-width:360px}
+.rcpt-acts{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+<div class="spm-page">
+
+  <header class="spm-header">
+    <h1>Jack &amp; Jill Qualifiers</h1>
+    <p class="spm-subtitle">South Portland Metro APA</p>
+  </header>
+
+  <div id="receipts" aria-live="polite"></div>
+
+  <p id="more-wrap" style="text-align:center;margin:0 0 var(--gap)" hidden><button type="button" class="spm-btn spm-btn-secondary" id="more">Add dates or sign up another team</button></p>
+
+  <section class="spm-card" id="closed" hidden>
+    <h2 class="sec">Sign-up is closed</h2>
+    <p class="sec-sub">All of the Jack &amp; Jill qualifiers have been played.</p>
+  </section>
+
+  <form id="form" novalidate>
+    <div class="layout">
+      <div>
+        <section class="spm-card">
+          <div class="sec-head">
+            <h2 class="sec" id="dates-t">Pick your qualifiers</h2>
+            <button type="button" class="spm-btn spm-btn-secondary" id="all" style="padding:8px 16px;font-size:.9rem;white-space:nowrap">Pick all</button>
+          </div>
+          <p class="sec-sub" id="fee-line"></p>
+          <div class="dates" id="dates" role="group" aria-labelledby="dates-t" aria-describedby="dates-err"></div>
+          <p class="fe" id="dates-err"></p>
+          <div class="places" id="places"></div>
+        </section>
+      </div>
+
+      <div>
+        <section class="spm-card">
+          <h2 class="sec">Your team</h2>
+          <p class="sec-sub">One man and one woman.</p>
+          <div id="players"></div>
+        </section>
+
+        <section class="spm-card">
+          <h2 class="sec" id="pay-t">How will you pay?</h2>
+          <p class="sec-sub">You get the link to pay right after you sign up.</p>
+          <div class="pills" id="pays" role="radiogroup" aria-labelledby="pay-t" aria-describedby="pays-err"></div>
+          <p class="fe" id="pays-err"></p>
+          <div class="info" id="pay-note" hidden></div>
+          <div class="total" aria-live="polite"><span id="sum">No qualifiers picked yet</span><b id="amt">$0</b></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Bots fill every field they can see. People never see this one. -->
+    <div class="hp" aria-hidden="true">
+      <label for="f-hp">Leave this blank</label>
+      <input id="f-hp" name="spm_leave_blank" tabindex="-1" autocomplete="off">
+    </div>
+
+    <p class="err" id="err" role="alert"></p>
+    <div class="submit-bar"><button type="submit" class="spm-btn spm-btn-primary" id="go">Sign up</button></div>
+  </form>
+
+  <p class="spm-footer">
+    Need to change something? <a href="mailto:southportlandmetroapa@gmail.com?subject=Jack%20%26%20Jill%20qualifiers">Email the league office</a>
+  </p>
+</div>
+
+<script>
+/* CONFIG_BEGIN */
+/* FEE is per TEAM, per date. `doors` and `time` (the start) are the operator's,
+   given 2026-12-15. A blank `time` shows "to be announced", never a guess. */
+var FEE = 53;
+var VENUES = {
+  rodders:    { name: 'Rodders Grub & Pub', address: '19197 S Molalla Ave, Oregon City, OR 97045', phone: '503-650-2363' },
+  eightynine: { name: '89 Sports Bar & Billiards', address: '18641 SW Tualatin Valley Hwy, Beaverton, OR 97006', phone: '503-848-8888' }
+};
+var EVENTS = [
+  { date: '2026-12-19', label: 'Sat, Dec 19', venue: 'rodders',    doors: '9 AM',  time: '10 AM' },
+  { date: '2026-12-27', label: 'Sun, Dec 27', venue: 'eightynine', doors: '11 AM', time: 'noon', tag: 'Different bar and time' },
+  { date: '2027-01-03', label: 'Sun, Jan 3',  venue: 'rodders',    doors: '9 AM',  time: '10 AM' },
+  { date: '2027-01-09', label: 'Sat, Jan 9',  venue: 'rodders',    doors: '9 AM',  time: '10 AM' }
+];
+/* Real money destinations, given by the operator on 2026-12-15. Never guess one. */
+var PAY = {
+  Venmo:  { handle: '@spmevents', url: 'https://venmo.com/u/spmevents' },
+  PayPal: { handle: 'paypal.me/SPMEvents', url: 'https://www.paypal.com/paypalme/SPMEvents' },
+  Cash:   {}
+};
+/* CONFIG_END */
+
+var GAS = "https://script.google.com/macros/s/AKfycbzGTzkBRTrIIP_tD6sbtOOUmNZkXDdtxPoO4c8fdWt5h3tZFueNSISPv8Q3LWStx73Whw/exec";
+var DRAFT_KEY = 'jj_draft_v1', RCPT_KEY = 'jj_receipts_v1';
+var OFFICE = '<a href="mailto:southportlandmetroapa@gmail.com">southportlandmetroapa@gmail.com</a>';
+
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function recall(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function ev(date) { for (var i = 0; i < EVENTS.length; i++) if (EVENTS[i].date === date) return EVENTS[i]; return null; }
+function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); }
+function isOpen(e) { return e.date >= today(); }
+function timeText(e) { return !e.time ? 'Start time to be announced' : e.doors ? 'Doors ' + e.doors + ', starts ' + e.time : 'Starts ' + e.time; }
+var NO_TIMES = EVENTS.every(function (e) { return !e.time; });   /* then say so once, not on every card */
+var TIMES_LATER = 'Start times will be posted on this page. Check back before you go.';
+function shortAddr(v) { return v.address.replace(/, OR \d{5}$/, ''); }
+
+/* ---- draw --------------------------------------------------------------- */
+$('fee-line').innerHTML = 'Play one or play them all. <b>$' + FEE + ' per team</b> for each qualifier, not per player.' + (NO_TIMES ? ' ' + TIMES_LATER : '');
+$('dates').innerHTML = EVENTS.map(function (e) {
+  var v = VENUES[e.venue], open = isOpen(e);
+  return '<label class="dt"><input type="checkbox" name="date" value="' + e.date + '"' + (open ? '' : ' disabled') + '>' +
+    '<span class="dt-box"><span class="dt-tick" aria-hidden="true">&#10003;</span>' +
+    '<span><span class="dt-day">' + esc(e.label) + '</span> ' + (e.tag && open ? '<span class="dt-tag">' + esc(e.tag) + '</span> ' : '') +
+    (open ? '' : '<span class="dt-time">Closed</span>') + '</span>' +
+    (NO_TIMES ? '' : '<span class="dt-time">' + esc(timeText(e)) + '</span>') +
+    '<span class="dt-bar">' + esc(v.name) + '</span>' +
+    '<span class="dt-addr">' + esc(shortAddr(v)) + '</span></span></label>';
+}).join('');
+$('places').innerHTML = Object.keys(VENUES).map(function (k) {
+  var v = VENUES[k];
+  return '<div><span>' + esc(v.name) + '</span><span class="lk"><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=' +
+    encodeURIComponent(v.name + ', ' + v.address) + '">Directions</a><a href="tel:' + v.phone.replace(/\D/g, '') + '">' + v.phone + '</a></span></div>';
+}).join('');
+$('players').innerHTML = [1, 2].map(function (n) {
+  var f = function (key, label, extra) {
+    var id = 'p' + n + '-' + key;
+    return '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" autocomplete="off" ' + extra +
+      ' aria-describedby="' + id + '-err"><p class="fe" id="' + id + '-err"></p></div>';
+  };
+  return '<div class="plr" role="group" aria-labelledby="p' + n + '-t"><p class="plr-role" id="p' + n + '-t">Player ' + n + '</p><div class="row2">' +
+    f('first', 'First name', 'maxlength="40" autocapitalize="words"') + f('last', 'Last name', 'maxlength="40" autocapitalize="words"') + '</div>' +
+    f('apa', 'APA number', 'inputmode="numeric" placeholder="All 8 digits"') + '</div>';
+}).join('');
+$('pays').innerHTML = Object.keys(PAY).map(function (m) {
+  return '<label class="pill"><input type="radio" name="pay" value="' + m + '"><span>' + m + '</span></label>';
+}).join('');
+
+function picked() { return [].map.call(document.querySelectorAll('input[name=date]:checked'), function (i) { return i.value; }); }
+function payPick() { var r = document.querySelector('input[name=pay]:checked'); return r ? r.value : ''; }
+function openBoxes() { return [].slice.call(document.querySelectorAll('input[name=date]:not(:disabled)')); }
+
+function refresh() {
+  var n = picked().length, m = payPick(), open = openBoxes().length;
+  $('sum').textContent = n ? n + ' qualifier' + (n > 1 ? 's' : '') + ' x $' + FEE + ' per team' : 'No qualifiers picked yet';
+  $('amt').textContent = '$' + n * FEE;
+  if (!sending) $('go').textContent = n ? 'Sign up for ' + n + ', $' + n * FEE : 'Sign up';
+  $('all').textContent = n === open && n ? 'Clear all' : 'Pick all ' + open;
+  $('all').hidden = open < 2;
+  $('pay-note').hidden = !m;
+  $('pay-note').textContent = m === 'Cash' ? 'Bring $' + FEE + ' in cash to each qualifier you play.' : m ? 'You will pay ' + PAY[m].handle + ' on ' + m + '.' : '';
+}
+
+/* ---- receipts -----------------------------------------------------------
+   Held in memory first; the device copy only makes them survive a reload. Some
+   phones block storage, and a saved sign-up must never look like a failure.
+   What a receipt may ask for:
+     only dates just ADDED, or
+     if nothing was added, the dates they had, "unless you have already paid".
+   This page cannot know who has paid, so it never insists.                  */
+var mem = null, kept = true;
+function keepReceipts(list) { mem = list; kept = store(RCPT_KEY, list.length ? list : null); }
+function receipts() {
+  var t = today();
+  if (!mem) mem = recall(RCPT_KEY) || [];
+  return mem.filter(function (r) {
+    return r && r.added && r.already && r.added.concat(r.already).some(function (d) { return d >= t; });
+  });
+}
+function receiptHtml(r, i, numbers) {
+  var fresh = !!numbers, owe = r.added.length ? r.added : r.already, due = owe.length * FEE, p = PAY[r.pay] || {};
+  var days = owe.map(function (d) { var e = ev(d); return e ? e.label : ''; });
+  var h = '<section class="spm-card rcpt" tabindex="-1">';
+  h += fresh ? '<h2>&#127881; You are signed up</h2>' : '<h2>Your sign-up</h2>';
+  h += '<p class="who">' + esc(r.who) + (fresh ? '<br>APA numbers ' + esc(numbers) + '. If one is wrong, email us.' : '. Sent from this device ' + esc(r.at) + '.') + '</p><ul>';
+  r.added.concat(r.already).sort().forEach(function (d) {
+    var e = ev(d); if (!e) return;
+    var v = VENUES[e.venue];
+    h += '<li><b>' + esc(e.label) + ' at ' + esc(v.name) + '</b>' + (e.time ? '<b class="when">' + esc(timeText(e)) + '</b>' : '') + '<span>' + esc(v.address) + '.' +
+      (r.already.indexOf(d) >= 0 ? ' You were already signed up for this one.' : '') + '</span></li>';
+  });
+  h += '</ul>' + (NO_TIMES ? '<p class="who">' + TIMES_LATER + '</p>' : '') + '<div class="pay">';
+  if (!fresh) h += '<p><b>Already paid? There is nothing more to do.</b></p>';
+  h += '<p class="amt">$' + due + ' for your team' + (r.added.length ? '' : ', unless you have already paid') + '</p>';
+  if (r.added.length && r.already.length) h += '<p>That covers only what you just added.</p>';
+  if (r.unsure) h += '<p>If you already paid for one of these, do not pay for it again.</p>';
+  if (p.url) {
+    h += '<p>Pay <b>' + esc(p.handle) + '</b> on ' + esc(r.pay) + '. Put both names in the note so we know it is you.</p>' +
+      '<p><a class="spm-btn ' + (fresh ? 'spm-btn-primary' : 'spm-btn-secondary') + '" target="_blank" rel="noopener" href="' + p.url + '">Pay $' + due + ' on ' + esc(r.pay) + '</a></p>';
+  } else h += '<p>Bring $' + FEE + ' in cash on ' + (days.length > 1 ? 'each day: ' : '') + esc(days.join('; ')) + '.</p>';
+  h += '</div><div class="rcpt-acts"><button type="button" class="spm-btn spm-btn-secondary" data-hide="' + i + '">Hide this</button></div>';
+  if (fresh) h += '<p class="who" style="margin:12px 0 0">We do not send an email, so take a screenshot.' + (kept ? ' This also stays here when you come back on this device.' : '') + '</p>';
+  return h + '</section>';
+}
+/* numbers: shown once, right after sending, so a wrong one gets noticed. Never stored. */
+function drawReceipts(numbers) {
+  $('receipts').innerHTML = receipts().map(function (r, i) { return receiptHtml(r, i, i === 0 ? numbers : ''); }).join('');
+}
+$('receipts').addEventListener('click', function (e) {
+  var i = e.target.getAttribute && e.target.getAttribute('data-hide');
+  if (i == null) return;
+  var list = receipts(); list.splice(+i, 1); keepReceipts(list); drawReceipts(''); layout(!$('form').hidden);
+});
+
+/* Right after signing up the next step is paying, so the form (and its sticky
+   button) steps aside until asked for. Half-typed work always shows. */
+function layout(showForm) {
+  var open = openBoxes().length > 0, show = open && (showForm || !receipts().length);
+  $('form').hidden = !show; $('more-wrap').hidden = !open || show; $('closed').hidden = open;
+}
+$('more').addEventListener('click', function () { layout(true); $('form').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+
+/* ---- errors ------------------------------------------------------------- */
+function setErr(id, msg) {
+  var el = $(id), box = $(id + '-err');
+  box.textContent = msg || ''; box.classList.toggle('shown', !!msg); el.classList.toggle('bad', !!msg);
+  if (el.tagName === 'INPUT') { if (msg) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid'); }
+}
+function apaMsg(v) { return v.length === 8 ? '' : 'That is ' + v.length + ' digit' + (v.length === 1 ? '' : 's') + '. An APA number has 8.'; }
+
+$('players').addEventListener('input', function (e) {
+  if (!/-apa$/.test(e.target.id)) { if (e.target.value.trim()) setErr(e.target.id, ''); return; }
+  var v = e.target.value.replace(/\D/g, '');          /* strip, never shorten: no maxlength on this box either, a long paste would be cut to some other member's number */
+  if (v !== e.target.value) e.target.value = v;
+  if (v.length === 8 || !v) setErr(e.target.id, '');
+  else if (v.length > 8 || $(e.target.id).classList.contains('bad')) setErr(e.target.id, apaMsg(v));
+});
+$('players').addEventListener('focusout', function (e) {
+  if (/-apa$/.test(e.target.id) && e.target.value) setErr(e.target.id, apaMsg(e.target.value));
+});
+
+/* ---- draft -------------------------------------------------------------- */
+function collect() {
+  var pl = function (n) { var g = function (k) { return $('p' + n + '-' + k).value.trim(); }; return { first: g('first'), last: g('last'), apa: g('apa').replace(/\D/g, '') }; };
+  return { p1: pl(1), p2: pl(2), dates: picked(), pay_method: payPick() };
+}
+var saveTimer = null;
+function saveDraft() { clearTimeout(saveTimer); saveTimer = setTimeout(function () { store(DRAFT_KEY, collect()); }, 300); }
+function restore(d) {
+  [1, 2].forEach(function (n) { ['first', 'last', 'apa'].forEach(function (k) { $('p' + n + '-' + k).value = ((d && d['p' + n]) || {})[k] || ''; }); });
+  [].forEach.call(document.querySelectorAll('input[name=date]'), function (i) { i.checked = !i.disabled && !!d && (d.dates || []).indexOf(i.value) >= 0; });
+  [].forEach.call(document.querySelectorAll('input[name=pay]'), function (i) { i.checked = !!d && d.pay_method === i.value; });
+}
+$('form').addEventListener('input', function (e) {
+  if (e.target.name === 'date' && picked().length) setErr('dates', '');
+  if (e.target.name === 'pay') setErr('pays', '');
+  refresh(); saveDraft();
+});
+$('all').addEventListener('click', function () {
+  var b = openBoxes(), on = picked().length !== b.length;
+  b.forEach(function (i) { i.checked = on; });
+  if (on) setErr('dates', '');
+  refresh(); saveDraft();
+});
+
+/* ---- validate and send --------------------------------------------------
+   The same rules run again on the server. These are here to be kind. */
+var LINKY = /[\/:@]/;    /* no web or email addresses in a name */
+function validate(d) {
+  var bad = [], flag = function (id, msg) { setErr(id, msg); if (msg) bad.push(id); };
+  $('err').textContent = '';
+  flag('dates', d.dates.length ? '' : 'Pick at least one qualifier.');
+  [1, 2].forEach(function (n) {
+    var p = d['p' + n];
+    flag('p' + n + '-first', !p.first ? 'First name?' : LINKY.test(p.first) ? 'Just the name, please.' : '');
+    flag('p' + n + '-last', !p.last ? 'Last name?' : LINKY.test(p.last) ? 'Just the name, please.' : '');
+    flag('p' + n + '-apa', p.apa ? apaMsg(p.apa) : 'We need the 8 digit APA number.');
+  });
+  if (d.p1.apa.length === 8 && d.p1.apa === d.p2.apa) flag('p2-apa', 'This is the same number as player 1.');
+  flag('pays', d.pay_method ? '' : 'Pick Venmo, PayPal or Cash.');
+  return bad;
+}
+function post(payload) {
+  var ctl = window.AbortController ? new AbortController() : null;
+  var t = setTimeout(function () { if (ctl) ctl.abort(); }, 40000);
+  return fetch(GAS, {
+    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload), redirect: 'follow', signal: ctl ? ctl.signal : undefined
+  }).then(function (r) { return r.json(); }).then(function (j) { clearTimeout(t); return j; }, function () {
+    clearTimeout(t);
+    throw new Error('We did not hear back, so we cannot tell if it went through. Press the button again. It is safe, you will not be signed up twice.');
+  });
+}
+
+var sending = false;
+$('form').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (sending) return;
+  var d = collect(), bad = validate(d);
+  if (bad.length) {
+    $('err').textContent = bad.length === 1 ? $(bad[0] + '-err').textContent : bad.length + ' things need fixing. Each one is marked.';
+    var el = $(bad[0]);
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    (el.tagName === 'INPUT' ? el : el.querySelector('input:not(:disabled)')).focus({ preventScroll: true });
+    return;
+  }
+  sending = true; $('go').disabled = true; $('go').textContent = 'Signing you up...';
+  d.action = 'jj_submit'; d.spm_leave_blank = $('f-hp').value;
+  post(d).then(function (res) {
+    if (res && res.ok && res.skipped) {
+      $('f-hp').value = '';        /* autofill reached the hidden box; one more press works */
+      throw new Error('Your browser filled in a hidden box, so nothing was sent. Press the button once more.');
+    }
+    if (!res || !res.ok) throw new Error((res && res.error) || 'We could not save your sign-up just now.');
+    var list = receipts();
+    list.unshift({ unsure: !res.saved, who: d.p1.first + ' ' + d.p1.last + ' and ' + d.p2.first + ' ' + d.p2.last, added: res.added, already: res.already,
+      pay: d.pay_method, at: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) });
+    keepReceipts(list.slice(0, 6));
+    clearTimeout(saveTimer); store(DRAFT_KEY, null); restore(null);
+    sending = false; $('go').disabled = false; refresh(); drawReceipts(d.p1.apa + ' and ' + d.p2.apa); layout(false);
+    var c = document.querySelector('.rcpt'); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); c.focus({ preventScroll: true });
+  })['catch'](function (ex) {
+    sending = false; $('go').disabled = false; refresh();
+    $('err').innerHTML = esc(ex.message) + '<br>Nothing you typed was lost. Still stuck? Email ' + OFFICE + '.';
+    $('err').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+});
+
+/* ---- start -------------------------------------------------------------- */
+var draft = recall(DRAFT_KEY);
+restore(draft);
+drawReceipts('');
+refresh();
+layout(!!draft && (picked().length > 0 || [].some.call(document.querySelectorAll('.field input'), function (i) { return i.value; })));
+</script>
+</body>
+</html>

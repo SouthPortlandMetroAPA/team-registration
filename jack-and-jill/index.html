@@ -103,10 +103,11 @@ p.sec-sub{margin:0 0 12px;font-size:.9rem;color:var(--muted)}
 .dt input{position:absolute;opacity:0;width:1px;height:1px}
 .dt-box{display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 12px;align-items:center;
   border:2px solid var(--field-border);border-radius:14px;padding:11px 13px;background:#fff;min-height:64px}
-.dt-tick{grid-row:1 / span 3;width:28px;height:28px;border:2px solid var(--field-border);border-radius:8px;
+.dt-tick{grid-row:1 / span 4;width:28px;height:28px;border:2px solid var(--field-border);border-radius:8px;
   display:grid;place-items:center;font-weight:900;color:transparent;background:#fff}
 .dt-day{font-weight:800;font-size:1.05rem}
-.dt-time{font-weight:600;font-size:.88rem;color:var(--muted)}
+.dt-time{font-weight:700;font-size:.95rem;color:var(--spm-accent)}
+.dt input:disabled + .dt-box .dt-time{color:var(--muted)}
 .dt-bar{font-weight:700;font-size:.95rem}
 .dt-addr{font-size:.85rem;color:var(--muted)}
 .dt-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--spm-accent);
@@ -176,6 +177,7 @@ p.sec-sub{margin:0 0 12px;font-size:.9rem;color:var(--muted)}
 .rcpt ul{list-style:none;margin:0 0 12px;padding:0}
 .rcpt li{padding:9px 0;border-top:1px solid var(--border);font-size:.95rem}
 .rcpt li b{display:block}
+.rcpt li .when{color:var(--spm-accent)}
 .rcpt li span{color:var(--muted);font-size:.88rem}
 .pay{padding:14px;border-radius:14px;background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok-text)}
 .pay p{margin:0 0 10px;font-size:.95rem}
@@ -252,18 +254,18 @@ p.sec-sub{margin:0 0 12px;font-size:.9rem;color:var(--muted)}
 
 <script>
 /* CONFIG_BEGIN */
-/* FEE is per TEAM, per date. Fill in `time` (for example '10:00 AM') once the
-   operator gives it; blank shows "Start time to be announced", never a guess. */
+/* FEE is per TEAM, per date. `doors` and `time` (the start) are the operator's,
+   given 2026-12-15. A blank `time` shows "to be announced", never a guess. */
 var FEE = 53;
 var VENUES = {
   rodders:    { name: 'Rodders Grub & Pub', address: '19197 S Molalla Ave, Oregon City, OR 97045', phone: '503-650-2363' },
   eightynine: { name: '89 Sports Bar & Billiards', address: '18641 SW Tualatin Valley Hwy, Beaverton, OR 97006', phone: '503-848-8888' }
 };
 var EVENTS = [
-  { date: '2026-12-19', label: 'Sat, Dec 19', venue: 'rodders',    time: '' },
-  { date: '2026-12-27', label: 'Sun, Dec 27', venue: 'eightynine', time: '', tag: 'Different bar' },
-  { date: '2027-01-03', label: 'Sun, Jan 3',  venue: 'rodders',    time: '' },
-  { date: '2027-01-09', label: 'Sat, Jan 9',  venue: 'rodders',    time: '' }
+  { date: '2026-12-19', label: 'Sat, Dec 19', venue: 'rodders',    doors: '9 AM',  time: '10 AM' },
+  { date: '2026-12-27', label: 'Sun, Dec 27', venue: 'eightynine', doors: '11 AM', time: 'noon', tag: 'Different bar and time' },
+  { date: '2027-01-03', label: 'Sun, Jan 3',  venue: 'rodders',    doors: '9 AM',  time: '10 AM' },
+  { date: '2027-01-09', label: 'Sat, Jan 9',  venue: 'rodders',    doors: '9 AM',  time: '10 AM' }
 ];
 /* Real money destinations, given by the operator on 2026-12-15. Never guess one. */
 var PAY = {
@@ -286,7 +288,7 @@ function recall(k) { try { return JSON.parse(localStorage.getItem(k) || 'null');
 function ev(date) { for (var i = 0; i < EVENTS.length; i++) if (EVENTS[i].date === date) return EVENTS[i]; return null; }
 function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); }
 function isOpen(e) { return e.date >= today(); }
-function timeText(e) { return e.time ? 'Starts ' + e.time : 'Start time to be announced'; }
+function timeText(e) { return !e.time ? 'Start time to be announced' : e.doors ? 'Doors ' + e.doors + ', starts ' + e.time : 'Starts ' + e.time; }
 var NO_TIMES = EVENTS.every(function (e) { return !e.time; });   /* then say so once, not on every card */
 var TIMES_LATER = 'Start times will be posted on this page. Check back before you go.';
 function shortAddr(v) { return v.address.replace(/, OR \d{5}$/, ''); }
@@ -298,7 +300,8 @@ $('dates').innerHTML = EVENTS.map(function (e) {
   return '<label class="dt"><input type="checkbox" name="date" value="' + e.date + '"' + (open ? '' : ' disabled') + '>' +
     '<span class="dt-box"><span class="dt-tick" aria-hidden="true">&#10003;</span>' +
     '<span><span class="dt-day">' + esc(e.label) + '</span> ' + (e.tag && open ? '<span class="dt-tag">' + esc(e.tag) + '</span> ' : '') +
-    '<span class="dt-time">' + (!open ? 'Closed' : NO_TIMES ? '' : esc(timeText(e))) + '</span></span>' +
+    (open ? '' : '<span class="dt-time">Closed</span>') + '</span>' +
+    (NO_TIMES ? '' : '<span class="dt-time">' + esc(timeText(e)) + '</span>') +
     '<span class="dt-bar">' + esc(v.name) + '</span>' +
     '<span class="dt-addr">' + esc(shortAddr(v)) + '</span></span></label>';
 }).join('');
@@ -361,7 +364,7 @@ function receiptHtml(r, i, numbers) {
   r.added.concat(r.already).sort().forEach(function (d) {
     var e = ev(d); if (!e) return;
     var v = VENUES[e.venue];
-    h += '<li><b>' + esc(e.label) + ' at ' + esc(v.name) + '</b><span>' + (e.time ? esc(timeText(e)) + '. ' : '') + esc(v.address) + '.' +
+    h += '<li><b>' + esc(e.label) + ' at ' + esc(v.name) + '</b>' + (e.time ? '<b class="when">' + esc(timeText(e)) + '</b>' : '') + '<span>' + esc(v.address) + '.' +
       (r.already.indexOf(d) >= 0 ? ' You were already signed up for this one.' : '') + '</span></li>';
   });
   h += '</ul>' + (NO_TIMES ? '<p class="who">' + TIMES_LATER + '</p>' : '') + '<div class="pay">';
